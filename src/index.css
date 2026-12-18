@@ -1,0 +1,65 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --canvas-bg: #FAF9F6;
+    --surface-card: #FFFFFF;
+    --surface-subtle: #F4EFE6;
+    --surface-pill: #3A3B3C;
+    --text-primary: #2B2D2F;
+    --text-muted: #6E7278;
+    --accent-teal: #5CA6A8;
+    --accent-terracotta: #E69C6C;
+    --border-hairline: rgba(43, 45, 47, 0.1);
+  }
+
+  .dark {
+    --canvas-bg: #1B2436;
+    --surface-card: #232E42;
+    --surface-subtle: #2B384F;
+    --surface-pill: #2A3549;
+    --text-primary: #F3F5F8;
+    --text-muted: #A2AFC2;
+    --accent-teal: #6BB6B8;
+    --accent-terracotta: #EFA87B;
+    --border-hairline: rgba(243, 245, 248, 0.14);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', 'Noto Sans TC', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Custom subtle scrollbars for sidebars and timeline */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(110, 114, 120, 0.25);
+  border-radius: 9999px;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(162, 175, 194, 0.28);
+}

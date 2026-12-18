@@ -1,0 +1,397 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidYearId(yearId) {
+      return yearId is string && yearId.size() == 4 && yearId.matches('^20\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedInVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isPasswordAccount() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    // Strict per-account ownership gate:
+    // 1. Designated verified Google owner accounts -> isolated /users/{ownUid}/...
+    // 2. Self-registered username/password accounts -> isolated /users/{ownUid}/...
+    // Uninvited Google accounts, unverified Google spoof attempts, and cross-user reads/writes are denied.
+    function isDesignatedOwner(userId) {
+      return request.auth != null
+        && request.auth.uid == userId
+        && (
+          (isSignedInVerified()
+            && request.auth.token.firebase.sign_in_provider == 'google.com'
+            && request.auth.token.email is string
+            && request.auth.token.email.lower() in ['sinyu35570057@gmail.com', 'yisa11222000@gmail.com'])
+          || isPasswordAccount()
+        );
+    }
+
+    function isValidDateString(val) {
+      return val is string && (val.size() == 0 || (val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$')));
+    }
+
+    function isValidOptionalIsoString(val) {
+      return val == null || (val is string && val.size() <= 40);
+    }
+
+    function isValidOptionalHours(val) {
+      return val == null || (val is number && val >= 0 && val <= 9999);
+    }
+
+    function isValidGridCoord(val) {
+      return val is int && val >= -500 && val <= 500;
+    }
+
+    function isValidChecklist(list) {
+      return list is list
+        && list.size() <= 30
+        && (list.size() == 0 || (
+          list[0] is map
+          && list[0].keys().hasAll(['id', 'text', 'done'])
+          && list[0].keys().hasOnly(['id', 'text', 'done'])
+          && list[0].id is string && list[0].id.size() >= 1 && list[0].id.size() <= 64
+          && list[0].text is string && list[0].text.size() >= 1 && list[0].text.size() <= 160
+          && list[0].done is bool
+        ));
+    }
+
+    function isValidSkillIdList(list) {
+      return list is list
+        && list.size() <= 5
+        && (list.size() == 0 || (list[0] is string && list[0].size() >= 1 && list[0].size() <= 64));
+    }
+
+    function isValidKeywordList(list) {
+      return list is list
+        && list.size() <= 12
+        && (list.size() == 0 || (list[0] is string && list[0].size() >= 1 && list[0].size() <= 32));
+    }
+
+    function isValidAnnualSkills(list) {
+      return list is list
+        && list.size() <= 20
+        && (list.size() == 0 || (
+          list[0] is map
+          && list[0].keys().hasAll(['id', 'name', 'keywords', 'targetXp'])
+          && list[0].keys().hasOnly(['id', 'name', 'keywords', 'targetXp'])
+          && list[0].id is string && list[0].id.size() >= 1 && list[0].id.size() <= 64
+          && list[0].name is string && list[0].name.size() >= 1 && list[0].name.size() <= 60
+          && list[0].keywords is list && list[0].keywords.size() <= 20
+          && list[0].targetXp is int && list[0].targetXp >= 50 && list[0].targetXp <= 10000
+        ));
+    }
+
+    // --- Entity Validation Blueprints (Anti-Update-Gap) ---
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'name', 'modelType', 'plannedCompletionDate',
+          'gridX', 'gridZ', 'rotation', 'manualStatusOverride',
+          'completionBoundaryStageId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'name', 'modelType', 'plannedCompletionDate',
+          'gridX', 'gridZ', 'rotation', 'manualStatusOverride',
+          'completionBoundaryStageId', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && isValidId(data.ownerUid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.modelType in ['apartment_teal', 'house_orange', 'tower_sage', 'shop_arch', 'lshape_olive', 'stepped_blue']
+        && isValidDateString(data.plannedCompletionDate)
+        && isValidGridCoord(data.gridX)
+        && isValidGridCoord(data.gridZ)
+        && data.rotation in [0, 90, 180, 270]
+        && data.manualStatusOverride in ['auto', 'ready', 'started', 'construction', 'completed']
+        && data.completionBoundaryStageId is string && data.completionBoundaryStageId.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStage(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'projectId', 'name', 'order', 'role',
+          'startDate', 'endDate', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'projectId', 'name', 'order', 'role',
+          'startDate', 'endDate', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && isValidId(data.ownerUid)
+        && data.projectId is string && isValidId(data.projectId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.order is int && data.order >= 0 && data.order <= 200
+        && data.role in ['planning', 'production', 'training', 'maintenance', 'custom']
+        && isValidDateString(data.startDate)
+        && isValidDateString(data.endDate)
+        && data.status in ['pending', 'active', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTodo(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'projectId', 'stageId', 'title', 'assignee',
+          'deliverable', 'dueDate', 'completed', 'completedAt',
+          'starred', 'hoursLogged', 'checklist', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'projectId', 'stageId', 'title', 'assignee',
+          'deliverable', 'dueDate', 'completed', 'completedAt',
+          'starred', 'hoursLogged', 'checklist', 'skillIds', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && isValidId(data.ownerUid)
+        && data.projectId is string && isValidId(data.projectId)
+        && data.stageId is string && isValidId(data.stageId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.assignee is string && data.assignee.size() >= 1 && data.assignee.size() <= 40
+        && data.deliverable is string && data.deliverable.size() <= 500
+        && isValidDateString(data.dueDate)
+        && data.completed is bool
+        && isValidOptionalIsoString(data.completedAt)
+        && data.starred is bool
+        && isValidOptionalHours(data.hoursLogged)
+        && isValidChecklist(data.checklist)
+        && (!('skillIds' in data) || isValidSkillIdList(data.skillIds))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNonProjectTask(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'title', 'category', 'deliverable', 'dueDate',
+          'completed', 'completedAt', 'hoursLogged', 'treeVariant',
+          'gridX', 'gridZ', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'title', 'category', 'deliverable', 'dueDate',
+          'completed', 'completedAt', 'hoursLogged', 'treeVariant',
+          'gridX', 'gridZ', 'skillIds', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && isValidId(data.ownerUid)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 40
+        && data.deliverable is string && data.deliverable.size() <= 500
+        && isValidDateString(data.dueDate)
+        && data.completed is bool
+        && isValidOptionalIsoString(data.completedAt)
+        && isValidOptionalHours(data.hoursLogged)
+        && data.treeVariant in ['round', 'conical']
+        && isValidGridCoord(data.gridX)
+        && isValidGridCoord(data.gridZ)
+        && (!('skillIds' in data) || isValidSkillIdList(data.skillIds))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnualReview(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'year', 'titleLine', 'keywords', 'summary', 'skills',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'year', 'titleLine', 'keywords', 'summary', 'skills',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && isValidId(data.ownerUid)
+        && data.year is int && data.year >= 2000 && data.year <= 2100
+        && data.titleLine is string && data.titleLine.size() >= 1 && data.titleLine.size() <= 120
+        && isValidKeywordList(data.keywords)
+        && data.summary is string && data.summary.size() <= 1200
+        && isValidAnnualSkills(data.skills)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAccountSecurityProfile(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'hasHint', 'hintCiphertext', 'hintIv', 'hintSalt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'hasHint', 'hintCiphertext', 'hintIv', 'hintSalt',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && isValidId(data.ownerUid)
+        && data.hasHint is bool
+        && data.hintCiphertext is string && data.hintCiphertext.size() <= 1024
+        && data.hintIv is string && data.hintIv.size() <= 64
+        && data.hintSalt is string && data.hintSalt.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules (Single-Owner Private Namespace) ---
+    match /users/{userId}/projects/{projectId} {
+      allow get: if isDesignatedOwner(userId) && isValidId(projectId) && existing().ownerUid == request.auth.uid;
+      allow list: if isDesignatedOwner(userId) && existing().ownerUid == request.auth.uid;
+      allow create: if isDesignatedOwner(userId)
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isDesignatedOwner(userId)
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Layout drag / rotate commit on release
+          incoming().diff(existing()).affectedKeys().hasOnly(['gridX', 'gridZ', 'rotation', 'updatedAt']) ||
+          // Action 2: Appearance, status override, planned completion date, name, or completion boundary
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'modelType', 'plannedCompletionDate',
+            'manualStatusOverride', 'completionBoundaryStageId', 'updatedAt'
+          ])
+        );
+      allow delete: if isDesignatedOwner(userId) && isValidId(projectId) && existing().ownerUid == request.auth.uid;
+    }
+
+    match /users/{userId}/stages/{stageId} {
+      allow get: if isDesignatedOwner(userId) && isValidId(stageId) && existing().ownerUid == request.auth.uid;
+      allow list: if isDesignatedOwner(userId) && existing().ownerUid == request.auth.uid;
+      allow create: if isDesignatedOwner(userId)
+        && isValidId(stageId)
+        && isValidStage(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/users/$(userId)/projects/$(incoming().projectId));
+      allow update: if isDesignatedOwner(userId)
+        && isValidId(stageId)
+        && isValidStage(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'order', 'role', 'startDate', 'endDate', 'status', 'updatedAt'
+        ]);
+      allow delete: if isDesignatedOwner(userId) && isValidId(stageId) && existing().ownerUid == request.auth.uid;
+    }
+
+    match /users/{userId}/todos/{todoId} {
+      allow get: if isDesignatedOwner(userId) && isValidId(todoId) && existing().ownerUid == request.auth.uid;
+      allow list: if isDesignatedOwner(userId) && existing().ownerUid == request.auth.uid;
+      allow create: if isDesignatedOwner(userId)
+        && isValidId(todoId)
+        && isValidTodo(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/users/$(userId)/projects/$(incoming().projectId))
+        && existsAfter(/databases/$(database)/documents/users/$(userId)/stages/$(incoming().stageId));
+      allow update: if isDesignatedOwner(userId)
+        && isValidId(todoId)
+        && isValidTodo(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Toggle completion (preserves hoursLogged)
+          incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'completedAt', 'updatedAt']) ||
+          // Action 2: Log or adjust work hours
+          incoming().diff(existing()).affectedKeys().hasOnly(['hoursLogged', 'updatedAt']) ||
+          // Action 3: Toggle star pinning
+          incoming().diff(existing()).affectedKeys().hasOnly(['starred', 'updatedAt']) ||
+          // Action 4: Edit todo details / checklist / skillIds / stage move
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'stageId', 'title', 'assignee', 'deliverable', 'dueDate',
+            'completed', 'completedAt', 'starred', 'hoursLogged', 'checklist', 'skillIds', 'updatedAt'
+          ])
+        );
+      allow delete: if isDesignatedOwner(userId) && isValidId(todoId) && existing().ownerUid == request.auth.uid;
+    }
+
+    match /users/{userId}/nonProjectTasks/{taskId} {
+      allow get: if isDesignatedOwner(userId) && isValidId(taskId) && existing().ownerUid == request.auth.uid;
+      allow list: if isDesignatedOwner(userId) && existing().ownerUid == request.auth.uid;
+      allow create: if isDesignatedOwner(userId)
+        && isValidId(taskId)
+        && isValidNonProjectTask(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isDesignatedOwner(userId)
+        && isValidId(taskId)
+        && isValidNonProjectTask(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Tree drag placement commit on release
+          incoming().diff(existing()).affectedKeys().hasOnly(['gridX', 'gridZ', 'updatedAt']) ||
+          // Action 2: Toggle completion (sapling <-> grown tree, preserves hoursLogged)
+          incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'completedAt', 'updatedAt']) ||
+          // Action 3: Log or adjust work hours
+          incoming().diff(existing()).affectedKeys().hasOnly(['hoursLogged', 'updatedAt']) ||
+          // Action 4: Edit task details / skillIds
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'category', 'deliverable', 'dueDate', 'treeVariant',
+            'completed', 'completedAt', 'hoursLogged', 'skillIds', 'updatedAt'
+          ])
+        );
+      allow delete: if isDesignatedOwner(userId) && isValidId(taskId) && existing().ownerUid == request.auth.uid;
+    }
+
+    match /users/{userId}/annualReviews/{yearId} {
+      allow get: if isDesignatedOwner(userId) && isValidYearId(yearId) && existing().ownerUid == request.auth.uid;
+      allow list: if isDesignatedOwner(userId) && existing().ownerUid == request.auth.uid;
+      allow create: if isDesignatedOwner(userId)
+        && isValidYearId(yearId)
+        && isValidAnnualReview(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isDesignatedOwner(userId)
+        && isValidYearId(yearId)
+        && isValidAnnualReview(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().year == existing().year
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'titleLine', 'keywords', 'summary', 'skills', 'updatedAt'
+        ]);
+      allow delete: if isDesignatedOwner(userId) && isValidYearId(yearId) && existing().ownerUid == request.auth.uid;
+    }
+
+    match /users/{userId}/profile/{profileId} {
+      allow get: if isDesignatedOwner(userId) && profileId == 'account' && existing().ownerUid == request.auth.uid;
+      allow list: if false;
+      allow create: if isDesignatedOwner(userId)
+        && profileId == 'account'
+        && isValidAccountSecurityProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isDesignatedOwner(userId)
+        && profileId == 'account'
+        && isValidAccountSecurityProfile(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'hasHint', 'hintCiphertext', 'hintIv', 'hintSalt', 'updatedAt'
+        ]);
+      allow delete: if isDesignatedOwner(userId) && profileId == 'account' && existing().ownerUid == request.auth.uid;
+    }
+  }
+}

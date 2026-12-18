@@ -1,0 +1,426 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "A project represented by a 3D miniature building on the infinite isometric grid.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "modelType": {
+          "type": "string",
+          "enum": [
+            "apartment_teal",
+            "house_orange",
+            "tower_sage",
+            "shop_arch",
+            "lshape_olive",
+            "stepped_blue"
+          ]
+        },
+        "plannedCompletionDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "gridX": {
+          "type": "integer"
+        },
+        "gridZ": {
+          "type": "integer"
+        },
+        "rotation": {
+          "type": "integer",
+          "enum": [0, 90, 180, 270]
+        },
+        "manualStatusOverride": {
+          "type": "string",
+          "enum": ["auto", "ready", "started", "construction", "completed"]
+        },
+        "completionBoundaryStageId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "name",
+        "modelType",
+        "plannedCompletionDate",
+        "gridX",
+        "gridZ",
+        "rotation",
+        "manualStatusOverride",
+        "completionBoundaryStageId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectStage": {
+      "title": "ProjectStage",
+      "description": "A phase inside a project supporting 12 defaults, custom additions, reordering, and overlapping dates.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "order": {
+          "type": "integer"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["planning", "production", "training", "maintenance", "custom"]
+        },
+        "startDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "endDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "active", "completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "projectId",
+        "name",
+        "order",
+        "role",
+        "startDate",
+        "endDate",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ProjectTodo": {
+      "title": "ProjectTodo",
+      "description": "An independent task under a project stage with deliverable notes, checklist, star pinning, and work hours.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stageId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "assignee": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "deliverable": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "starred": {
+          "type": "boolean"
+        },
+        "hoursLogged": {
+          "type": "number"
+        },
+        "checklist": {
+          "type": "array"
+        },
+        "skillIds": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 64 }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "projectId",
+        "stageId",
+        "title",
+        "assignee",
+        "deliverable",
+        "dueDate",
+        "completed",
+        "completedAt",
+        "starred",
+        "hoursLogged",
+        "checklist",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NonProjectTask": {
+      "title": "NonProjectTask",
+      "description": "A personal non-project task represented as a 1x1 sapling when pending and a grown tree when completed.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "deliverable": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "hoursLogged": {
+          "type": "number"
+        },
+        "treeVariant": {
+          "type": "string",
+          "enum": ["round", "conical"]
+        },
+        "gridX": {
+          "type": "integer"
+        },
+        "gridZ": {
+          "type": "integer"
+        },
+        "skillIds": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 64 }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "title",
+        "category",
+        "deliverable",
+        "dueDate",
+        "completed",
+        "completedAt",
+        "hoursLogged",
+        "treeVariant",
+        "gridX",
+        "gridZ",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AnnualReview": {
+      "title": "AnnualReview",
+      "description": "Annual work summary profile, keywords, reflection text, and user-defined annual skills for XP tracking.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "year": {
+          "type": "integer"
+        },
+        "titleLine": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "keywords": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 32 }
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "skills": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "year",
+        "titleLine",
+        "keywords",
+        "summary",
+        "skills",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AccountSecurityProfile": {
+      "title": "AccountSecurityProfile",
+      "description": "Encrypted per-account security preferences storing AES-GCM ciphertext for optional password hint (never plaintext).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hasHint": {
+          "type": "boolean"
+        },
+        "hintCiphertext": {
+          "type": "string",
+          "maxLength": 1024
+        },
+        "hintIv": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "hintSalt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "hasHint",
+        "hintCiphertext",
+        "hintIv",
+        "hintSalt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Personal projects and their 3D city grid placement."
+    },
+    "/users/{userId}/stages/{stageId}": {
+      "schema": { "$ref": "#/entities/ProjectStage" },
+      "description": "Project stages supporting 12 defaults, custom additions, reordering, and overlapping timelines."
+    },
+    "/users/{userId}/todos/{todoId}": {
+      "schema": { "$ref": "#/entities/ProjectTodo" },
+      "description": "Independent stage todos with deliverables, checklists, and work hours."
+    },
+    "/users/{userId}/nonProjectTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/NonProjectTask" },
+      "description": "Personal non-project tasks mapped to 1x1 saplings (pending) and grown trees (completed)."
+    },
+    "/users/{userId}/annualReviews/{yearId}": {
+      "schema": { "$ref": "#/entities/AnnualReview" },
+      "description": "Annual work summary profile and user-defined skill items for XP tracking."
+    },
+    "/users/{userId}/profile/{profileId}": {
+      "schema": { "$ref": "#/entities/AccountSecurityProfile" },
+      "description": "Private encrypted password-hint envelope strictly scoped to the signed-in owner."
+    }
+  }
+}
